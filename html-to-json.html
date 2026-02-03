@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HTML → JSON</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0e0f;
+    --surface: #18181a;
+    --surface-hi: #222224;
+    --border: #2e2e32;
+    --text: #e2e2e4;
+    --text-dim: #7a7a80;
+    --accent: #c8ff00;
+    --accent-dim: rgba(200,255,0,.12);
+  }
+
+  html { font-size: 15px; }
+  body {
+    font-family: 'IBM Plex Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── Header ─── */
+  header {
+    padding: 1.6rem 2rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    background: var(--surface);
+  }
+  .title-group h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.5rem;
+    letter-spacing: -0.02em;
+  }
+  .title-group h1 span { color: var(--accent); }
+  .title-group p { font-size: .72rem; color: var(--text-dim); margin-top: .2rem; }
+
+  /* ─── Layout ─── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: calc(100vh - 88px);
+  }
+  .pane {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .pane:last-child { border-right: none; }
+
+  /* ─── Pane Header ─── */
+  .pane-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .6rem 1rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .pane-header .label {
+    font-size: .68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .14em;
+    color: var(--text-dim);
+  }
+  .pane-header .label span { color: var(--accent); margin-right: .3rem; }
+  .pane-actions { display: flex; gap: .35rem; }
+
+  .pane-btn {
+    font-family: inherit;
+    font-size: .68rem;
+    font-weight: 600;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: .24rem .56rem;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all .15s;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .pane-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ─── Textarea ─── */
+  textarea {
+    flex: 1;
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: none;
+    resize: none;
+    padding: 1rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: .81rem;
+    line-height: 1.65;
+    outline: none;
+  }
+  textarea::placeholder { color: var(--text-dim); opacity: .5; }
+
+  /* ─── Output ─── */
+  .output-wrap {
+    flex: 1;
+    overflow: auto;
+    padding: 1rem;
+    background: var(--bg);
+  }
+  pre {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: .81rem;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .empty-state {
+    color: var(--text-dim);
+    opacity: .45;
+    font-size: .78rem;
+    padding-top: 2rem;
+  }
+
+  /* ─── Syntax ─── */
+  .k  { color: #c792ea; }
+  .s  { color: #c3e88d; }
+  .n  { color: #7a7a80; }
+
+  /* ─── Bottom bar ─── */
+  .bottom-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: .5rem 1rem;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    gap: .5rem;
+  }
+  .export-btn {
+    font-family: inherit;
+    font-size: .7rem;
+    font-weight: 700;
+    background: var(--accent);
+    color: #0e0e0f;
+    border: none;
+    padding: .34rem .82rem;
+    border-radius: 5px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    transition: opacity .15s;
+  }
+  .export-btn:hover { opacity: .8; }
+
+  /* ─── Toast ─── */
+  .toast {
+    position: fixed;
+    bottom: 1.8rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(130%);
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: .48rem 1.2rem;
+    border-radius: 7px;
+    font-size: .72rem;
+    font-weight: 600;
+    transition: transform .28s cubic-bezier(.22,1,.36,1);
+    z-index: 100;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 700px) {
+    .main-grid { grid-template-columns: 1fr; height: auto; }
+    .pane { height: 46vh; }
+    header { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-group">
+    <h1><span>›</span> HTML → <span>JSON</span></h1>
+    <p>Paste HTML, get a JSON tree</p>
+  </div>
+</header>
+
+<div class="main-grid">
+
+  <!-- INPUT -->
+  <div class="pane">
+    <div class="pane-header">
+      <div class="label"><span>01</span> HTML</div>
+      <div class="pane-actions">
+        <button class="pane-btn" id="btnClear">Clear</button>
+        <button class="pane-btn" id="btnSample">Sample</button>
+      </div>
+    </div>
+    <textarea id="htmlInput" spellcheck="false" placeholder="Paste your HTML here…"></textarea>
+  </div>
+
+  <!-- OUTPUT -->
+  <div class="pane">
+    <div class="pane-header">
+      <div class="label"><span>02</span> JSON</div>
+      <div class="pane-actions">
+        <button class="pane-btn" id="btnCopy">Copy</button>
+      </div>
+    </div>
+    <div class="output-wrap">
+      <pre id="jsonOutput"><span class="empty-state">Output appears here…</span></pre>
+    </div>
+    <div class="bottom-bar">
+      <button class="export-btn" id="btnExport">⇩ Export .json</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ─── DOM → JSON ─── */
+function domToJSON(node) {
+  // Text nodes
+  if (node.nodeType === 3) {
+    const t = node.textContent.trim();
+    return t || null;
+  }
+  // Comment nodes
+  if (node.nodeType === 8) {
+    return { comment: node.textContent.trim() };
+  }
+  // Element nodes
+  if (node.nodeType === 1) {
+    const obj = { tag: node.tagName.toLowerCase() };
+
+    // Attributes
+    if (node.attributes.length) {
+      const attrs = {};
+      for (const a of node.attributes) attrs[a.name] = a.value;
+      obj.attributes = attrs;
+    }
+
+    // Children (recurse)
+    const kids = [];
+    for (const child of node.childNodes) {
+      const parsed = domToJSON(child);
+      if (parsed !== null) kids.push(parsed);
+    }
+    // Single text child becomes shorthand "text" key
+    if (kids.length === 1 && typeof kids[0] === 'string') {
+      obj.text = kids[0];
+    } else if (kids.length) {
+      obj.children = kids;
+    }
+
+    return obj;
+  }
+  return null;
+}
+
+function convert(html) {
+  const parser = new DOMParser();
+  const doc    = parser.parseFromString(html, 'text/html');
+  const results = [];
+  for (const child of doc.body.childNodes) {
+    const parsed = domToJSON(child);
+    if (parsed !== null) results.push(parsed);
+  }
+  return results.length === 1 ? results[0] : results;
+}
+
+/* ─── Syntax highlight ─── */
+function highlight(str) {
+  str = str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  str = str.replace(/"((?:[^"\\]|\\.)*)"/g, (m, inner) => `"<span class="s">${inner}</span>"`);
+  str = str.replace(/<span class="s">(.*?)<\/span>"(\s*:)/g, '<span class="k">$1</span>"$2');
+  str = str.replace(/\b(true|false|null)\b/g, '<span class="n">$1</span>');
+  return str;
+}
+
+/* ─── Toast ─── */
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1700);
+}
+
+/* ─── Live update ─── */
+document.getElementById('htmlInput').addEventListener('input', () => {
+  const html = document.getElementById('htmlInput').value.trim();
+  if (!html) {
+    document.getElementById('jsonOutput').innerHTML = '<span class="empty-state">Output appears here…</span>';
+    return;
+  }
+  const json = convert(html);
+  document.getElementById('jsonOutput').innerHTML = highlight(JSON.stringify(json, null, 2));
+});
+
+/* ─── Sample ─── */
+document.getElementById('btnSample').addEventListener('click', () => {
+  document.getElementById('htmlInput').value = `<div class="card" id="main">
+  <h2>Hello World</h2>
+  <p class="subtitle">Welcome to the app</p>
+  <ul>
+    <li><a href="/home">Home</a></li>
+    <li><a href="/about">About</a></li>
+    <li><a href="/contact">Contact</a></li>
+  </ul>
+  <img src="photo.jpg" alt="A photo" />
+  <button type="button" disabled>Click me</button>
+</div>`;
+  document.getElementById('htmlInput').dispatchEvent(new Event('input'));
+  toast('Sample loaded');
+});
+
+/* ─── Clear ─── */
+document.getElementById('btnClear').addEventListener('click', () => {
+  document.getElementById('htmlInput').value = '';
+  document.getElementById('htmlInput').dispatchEvent(new Event('input'));
+  toast('Cleared');
+});
+
+/* ─── Copy ─── */
+document.getElementById('btnCopy').addEventListener('click', () => {
+  const html = document.getElementById('htmlInput').value.trim();
+  if (!html) return toast('Nothing to copy');
+  navigator.clipboard.writeText(JSON.stringify(convert(html), null, 2))
+    .then(() => toast('Copied'));
+});
+
+/* ─── Export ─── */
+document.getElementById('btnExport').addEventListener('click', () => {
+  const html = document.getElementById('htmlInput').value.trim();
+  if (!html) return toast('Nothing to export');
+  const json = JSON.stringify(convert(html), null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = 'output.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+  toast('Exported');
+});
+</script>
+</body>
+</html>
